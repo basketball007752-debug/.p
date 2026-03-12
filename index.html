@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ping Pong 2.5</title>
+  <style>
+    /* General styles */
+    body {
+      font-family: 'Roboto', sans-serif;
+      background-color: #f7f7f7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    #game-container {
+      text-align: center;
+      background-color: #fff;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+      max-width: 350px;
+      width: 100%;
+      position: relative;
+    }
+
+    /* Image container styles */
+    #photo-container {
+      width: 100%;
+      max-width: 300px;
+      height: 450px;
+      margin-bottom: 20px;
+      overflow: hidden;
+      position: relative;
+      border-radius: 10px;
+    }
+
+    #photo-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 10px;
+      transition: transform 0.3s ease-in-out;
+    }
+
+    /* Button styles */
+    #buttons {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    #buttons button {
+      padding: 15px 30px;
+      font-size: 24px;
+      background-color: #ff5a5f;
+      border: none;
+      color: white;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    #buttons button:hover {
+      background-color: #ff2d42;
+    }
+
+    /* Control buttons */
+    #controls {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+    }
+
+    #controls button {
+      padding: 10px 15px;
+      font-size: 16px;
+      background-color: #1da1f2;
+      border: none;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    #controls button:hover {
+      background-color: #0d95db;
+    }
+
+    /* Modal styles */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0, 0, 0, 0.5);
+      padding-top: 60px;
+    }
+
+    .modal-content {
+      background-color: #fff;
+      margin: 15% auto;
+      padding: 30px;
+      border-radius: 10px;
+      width: 80%;
+      max-width: 500px;
+      text-align: center;
+    }
+
+    .close {
+      color: #aaa;
+      font-size: 28px;
+      font-weight: bold;
+      float: right;
+      cursor: pointer;
+    }
+
+    .close:hover,
+    .close:focus {
+      color: black;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    /* Gallery styles */
+    #gallery-container {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    #gallery-container img {
+      max-width: 100%;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    #gallery-container img:hover {
+      transform: scale(1.05);
+    }
+
+    .delete-button {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background-color: rgba(255, 0, 0, 0.7);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 14px;
+      display: none;
+    }
+
+    .gallery-item {
+      position: relative;
+    }
+
+    .gallery-item:hover .delete-button {
+      display: block;
+    }
+
+    /* Add photo input styles */
+    .input-container {
+      margin-bottom: 10px;
+    }
+
+    .input-container input {
+      padding: 10px;
+      font-size: 16px;
+      width: 100%;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="photo-container">
+      <img id="current-photo" src="https://via.placeholder.com/300x450?text=Photo+1" alt="Current Photo">
+    </div>
+    <div id="buttons">
+      <button id="left-arrow" onclick="swipeLeft()">←</button>
+      <button id="right-arrow" onclick="swipeRight()">→</button>
+    </div>
+    <div id="controls">
+      <button onclick="openAddPhoto()">Add Photo</button>
+      <button onclick="viewAllPhotos()">View All Photos</button>
+    </div>
+  </div>
+
+  <!-- Modal for adding a photo -->
+  <div id="add-photo-modal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeAddPhoto()">×</span>
+      <div class="input-container">
+        <label for="photo-name">Enter a name (optional):</label>
+        <input type="text" id="photo-name" placeholder="Enter name for photo">
+      </div>
+      <input type="file" id="file-input" accept="image/*">
+      <button onclick="addPhoto()">Add Photo</button>
+    </div>
+  </div>
+
+  <!-- Modal for viewing all photos -->
+  <div id="view-photos-modal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeViewPhotos()">×</span>
+      <div id="gallery-container"></div>
+    </div>
+  </div>
+
+  <script>
+    let photoIndex = 0;
+    let photoCollection = JSON.parse(localStorage.getItem("photos")) || [];
+
+    // Function to update current photo display
+    function updateCurrentPhoto() {
+      if (photoCollection.length > 0) {
+        document.getElementById("current-photo").src = photoCollection[photoIndex].url;
+      }
+    }
+
+    // Function to swipe right
+    function swipeRight() {
+      photoIndex++;
+      if (photoIndex >= photoCollection.length) {
+        photoIndex = 0; // Loop back to the first photo
+      }
+      updateCurrentPhoto();
+    }
+
+    // Function to swipe left
+    function swipeLeft() {
+      photoIndex--;
+      if (photoIndex < 0) {
+        photoIndex = photoCollection.length - 1; // Loop back to the last photo
+      }
+      updateCurrentPhoto();
+    }
+
+    // Function to open the modal for adding a photo
+    function openAddPhoto() {
+      document.getElementById("add-photo-modal").style.display = "block";
+    }
+
+    // Function to close the modal for adding a photo
+    function closeAddPhoto() {
+      document.getElementById("add-photo-modal").style.display = "none";
+    }
+
+    // Function to add a photo with an optional name
+    function addPhoto() {
+      const nameInput = document.getElementById("photo-name");
+      const name = nameInput.value.trim();
+      const fileInput = document.getElementById("file-input");
+      const file = fileInput.files[0];
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const photo = {
+            url: e.target.result,
+            name: name || "Untitled", // If no name provided, default to "Untitled"
+          };
+          photoCollection.push(photo);
+          localStorage.setItem("photos", JSON.stringify(photoCollection)); // Save to local storage
+          alert("Photo added!");
+          closeAddPhoto();
+          updateCurrentPhoto();
+        };
+        reader.readAsDataURL(file);
+      } else {
+        alert("Please select a photo first!");
+      }
+    }
+
+    // Function to view all photos
+    function viewAllPhotos() {
+      const modal = document.getElementById("view-photos-modal");
+      const galleryContainer = document.getElementById("gallery-container");
+      galleryContainer.innerHTML = ''; // Clear gallery before adding photos
+
+      // Loop through all the stored photos and display them
+      photoCollection.forEach((photo, index) => {
+        const div = document.createElement("div");
+        div.classList.add("gallery-item");
+        
+        const imgElement = document.createElement("img");
+        imgElement.src = photo.url;
+        
+        const deleteButton = document.createElement("button");
+        deleteButton.classList.add("delete-button");
+        deleteButton.textContent = "🗑️";
+        deleteButton.onclick = () => deletePhoto(index);
+        
+        const nameLabel = document.createElement("p");
+        nameLabel.textContent = photo.name;
+
+        div.appendChild(imgElement);
+        div.appendChild(deleteButton);
+        div.appendChild(nameLabel);
+        galleryContainer.appendChild(div);
+      });
+
+      modal.style.display = "block";
+    }
+
+    // Function to close the view all photos modal
+    function closeViewPhotos() {
+      document.getElementById("view-photos-modal").style.display = "none";
+    }
+
+    // Function to delete a photo
+    function deletePhoto(index) {
+      const confirmation = confirm("Are you sure you want to delete this photo?");
+      if (confirmation) {
+        photoCollection.splice(index, 1);
+        localStorage.setItem("photos", JSON.stringify(photoCollection)); // Save to local storage
+        if (index === photoIndex) {
+          photoIndex = photoIndex === 0 ? 0 : photoIndex - 1; // Adjust the current photo index after deletion
+        }
+        updateCurrentPhoto();
+        viewAllPhotos(); // Refresh the gallery
+      }
+    }
+
+    window.onclick = function (event) {
+      if (event.target === document.getElementById("add-photo-modal") || event.target === document.getElementById("view-photos-modal")) {
+        closeAddPhoto();
+        closeViewPhotos();
+      }
+    };
+
+    updateCurrentPhoto(); // Initialize the first photo on load
+  </script>
+</body>
+</html>
